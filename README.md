@@ -1,4 +1,4 @@
-# Лаунчер метаданных YouTube \ YouTube Metadata Launcher
+# Лаунчер метаданных YouTube · YouTube Metadata Launcher
 
 🎬 **YouTube Metadata Launcher** — локальный Python-лаунчер для подготовки YouTube-видео: генерация заголовков, описаний, хэштегов, тегов, превью и массовое обновление роликов через YouTube API.
 
@@ -32,21 +32,22 @@
 - `hashtags.txt` — хэштеги через запятую или по строкам.
 - `keywords.txt` — ключевые слова через запятую.
 
-## 🛠️ Установка из GitHub
+## Установка
 
-```bash
+В PowerShell из папки для проектов выполните
+
+```powershell
 git clone https://github.com/xelsing1991-maker/youtube-metadata-launcher.git
 cd youtube-metadata-launcher
 python -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python -m pip install google-auth-oauthlib
 ```
 
-Для Linux/macOS активация окружения:
+В Linux и macOS создайте окружение через `python3 -m venv .venv`, активируйте его командой `source .venv/bin/activate` и выполните обе команды установки пакетов.
 
-```bash
-source .venv/bin/activate
-```
+[generate_metadata.py](generate_metadata.py) импортирует `InstalledAppFlow` при загрузке модуля. Пакет `google-auth-oauthlib` отсутствует в [requirements.txt](requirements.txt), поэтому он устанавливается отдельно. Если не активируете окружение, вызывайте `.\.venv\Scripts\python.exe` вместо `python` во всех командах Windows.
 
 ## 🔐 Настройка авторизации
 
@@ -55,16 +56,10 @@ source .venv/bin/activate
 1. Создайте папку `credentials/`.
 2. Скачайте OAuth client JSON в Google Cloud Console.
 3. Положите файл как `credentials/client_secret.json`.
-4. Задайте OpenAI ключ через переменную окружения:
-
-```bash
-set OPENAI_API_KEY=sk-...
-```
-
-Для PowerShell:
+4. Для генерации через OpenAI задайте ключ в текущем сеансе PowerShell 7.
 
 ```powershell
-$env:OPENAI_API_KEY="sk-..."
+$env:OPENAI_API_KEY = Read-Host "Ключ OpenAI" -MaskInput
 ```
 
 При первой публикации YouTube откроет OAuth-авторизацию, после чего локально появится `credentials/credentials.json`. Эта папка добавлена в `.gitignore`.
@@ -81,12 +76,14 @@ $env:OPENAI_API_KEY="sk-..."
 - `llm.openai_model_name` — модель для генерации текста.
 - `image_generation.model`, `size`, `quality` — настройки превью.
 
-Для Ollama можно задать:
+Для локальной генерации текста выберите `"provider": "ollama"` в секции `llm` и укажите имя установленной модели из `ollama list`.
 
-```bash
-set OLLAMA_URL=http://127.0.0.1:11434
-set OLLAMA_MODEL=qwen3:30
+```powershell
+$env:OLLAMA_URL = "http://127.0.0.1:11434"
+$env:OLLAMA_MODEL = Read-Host "Имя модели Ollama"
 ```
+
+Функция `load_config` подставляет значения `OLLAMA_URL` и `OLLAMA_MODEL` поверх `llm.ollama_url` и `llm.model_name`. Для OpenAI используются `OPENAI_API_KEY`, `OPENAI_BASE_URL` и `OPENAI_MODEL`. Выбор Ollama относится к генерации текста. Создание PNG в [launcher.py](launcher.py) использует отдельный запрос к API изображений OpenAI.
 
 ## ▶️ Запуск
 
@@ -107,21 +104,21 @@ python launcher.py
 
 ## 🖼️ Генерация превью
 
-Dry-run без платного запроса:
+Сначала подготовьте промпт и параметры без вызова API изображений. Флаг `--dry-run` в этом примере относится к генерации превью.
 
 ```bash
 python launcher.py --generate-preview --data-folder data/router-vpn-zm --preview-topic "VPN для Keenetic WireGuard" --thumbnail-text "Keenetic + VPN" --dry-run
 ```
 
-Реальная генерация:
+Следующая команда отправляет запрос на создание изображения. Он может быть платным.
 
 ```bash
 python launcher.py --generate-preview --data-folder data/vpn-raketa --preview-topic "VPN для Android и iPhone" --thumbnail-text "VPN за 5 минут"
 ```
 
-Результаты сохраняются локально в `generated_previews/` и не отправляются в git.
+В `generated_previews/` у файлов одного запуска общие отметка времени и часть имени. В обоих режимах сохраняются `.prompt.txt` с промптом и `.json` с параметрами. После успешной генерации появляется также `.png`. Расположение задаёт `image_generation.output_dir`.
 
-## 🧩 Промты LLM
+## 🧩 Промпты LLM
 
 Промты лежат в `config/prompts/`:
 
@@ -130,7 +127,7 @@ python launcher.py --generate-preview --data-folder data/vpn-raketa --preview-to
 - `stage_hashtags_keys.prompt.txt` — хэштеги и промежуточные ключи.
 - `stage_keywords.prompt.txt` — финальные keywords.
 
-Пайплайн: `title -> description -> hashtags+keys -> keywords`.
+Сначала формируется заголовок, затем описание. Из них модель получает хэштеги и промежуточные фразы для итогового списка ключевых слов.
 
 ## 🗂️ Основные файлы
 
@@ -142,16 +139,9 @@ python launcher.py --generate-preview --data-folder data/vpn-raketa --preview-to
 - `data/<project>/` — проекты данных.
 - `credentials/` — локальные OAuth-файлы, не коммитятся.
 
-## 🚀 Публикация изменений в Git
+## Локальные данные
 
-```bash
-git status
-git add .
-git commit -m "Обновить документацию и безопасную конфигурацию"
-git push
-```
-
-Перед коммитом проверьте, что в индексе нет:
+Храните отдельно от публичной части проекта следующие файлы и каталоги.
 
 - `credentials/`
 - `generated_previews/`
